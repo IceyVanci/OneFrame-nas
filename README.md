@@ -4,7 +4,7 @@
 
 本项目基于原始项目 [OneFrame](https://github.com/IceyVanci/OneFrame) 开发，现已作为**正式开发版本**持续演进：采用纯前端 Web 应用形态（零构建），可通过 Docker 容器化部署在 NAS 上，也支持 Cloudflare Pages 等静态托管，局域网内设备可通过浏览器访问。
 
-![Version](https://img.shields.io/badge/version-1.21--nas-blue.svg)
+![Version](https://img.shields.io/badge/version-1.2.5--nas-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Docker](https://img.shields.io/badge/Docker-nginx:alpine-2496ED.svg)
 
