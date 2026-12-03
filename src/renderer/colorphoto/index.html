@@ -6,6 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;">
   <title>ColorPhoto</title>
   <link rel="stylesheet" href="index.css">
+  <!-- 移动端 UI 样式：全部规则以 html[data-ui="mobile"] 为前缀，桌面端永不匹配 -->
+  <link rel="stylesheet" href="mobile.css">
   <style>
     @font-face {
       font-family: 'MiSans';
@@ -16,6 +18,8 @@
       font-display: swap;
     }
   </style>
+  <!-- UI 模式路由：必须在首帧渲染前执行，避免桌面/移动样式闪烁 -->
+  <script src="js/ui/ui-mode.js"></script>
 </head>
 <body>
   <div class="app-container">
@@ -179,10 +183,19 @@
             <h3>致谢</h3>
             <p>感谢 Xiaomi MiMo Orbit-百万亿 Token 创造者激励计划</p>
           </div>
-            <p class="version">版本 1.09</p>
+            <p class="version">版本 1.1.0</p>
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- ===== 移动端专属外壳（桌面端始终 hidden；样式全部在 mobile.css 中） =====
+       桌面端的 DOM / 结构与排布不受任何影响，这些节点在桌面下不占布局空间。 -->
+  <div id="mobileShell" hidden>
+    <header id="mobileTopBar"></header>
+    <div id="mobileSheetHandle"></div>
+    <div id="mobileSheetMask"></div>
+    <div id="mobileToast"></div>
   </div>
 
   <script src="assets/piexif.js"></script>
@@ -194,5 +207,6 @@
   <script src="js/components/ImagePreview.js"></script>
   <script src="js/components/ControlPanel.js"></script>
   <script src="js/renderer.js"></script>
+  <script src="js/ui/mobile-ui.js"></script>
 </body>
 </html>

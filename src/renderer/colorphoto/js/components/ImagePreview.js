@@ -27,9 +27,12 @@ class ImagePreview {
     return new Promise((resolve, reject) => {
       this.image = new Image();
       this.image.onload = () => {
-        this.canvas.width = this.image.width;
-        this.canvas.height = this.image.height;
-        this.ctx.drawImage(this.image, 0, 0);
+        // 与 ImageProcessor 共用同一套尺寸上限（fitCanvasSize 定义在 imageProcessor.js），
+        // 超大图按比例缩小后再绘制，避免移动端画布超限导致预览空白 / 导出空白
+        const size = fitCanvasSize(this.image.width, this.image.height);
+        this.canvas.width = size.width;
+        this.canvas.height = size.height;
+        this.ctx.drawImage(this.image, 0, 0, size.width, size.height);
         resolve();
       };
       this.image.onerror = reject;

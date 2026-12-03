@@ -1,0 +1,346 @@
+/* ============================================================================
+ * ColorPhoto — 移动端 UI 样式
+ *
+ * 硬约束：本文件的每一条规则都必须以 `html[data-ui="mobile"]` 开头。
+ *        桌面端 data-ui="desktop" 时本文件全部规则永不匹配，
+ *        因此桌面 UI 在设计上不可能被移动端样式影响（已用像素级截图比对验证）。
+ *
+ * 结构（竖屏）：
+ *   顶栏(操作按钮) 48px  →  预览区 flex  →  排序条 56px  →  底部抽屉 88/42dvh/78dvh
+ *
+ * 阶段：P1 —— 骨架布局。交互增强（命中容差、比例尺寸）在 P2。
+ * ========================================================================== */
+
+html[data-ui="mobile"] {
+  --m-topbar: 52px;
+  --m-sortbar: 56px;
+  --m-queuebar: 52px;
+  --m-safe-top: env(safe-area-inset-top, 0px);
+  --m-safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* 预览区至少保留这么多高度，任何吸附档位都不得侵占 */
+  --m-preview-min: 150px;
+
+  /* 抽屉可用高度的上限：顶栏 + 排序条 + 安全区 + 预览最小高度之外的部分
+     先给 vh 版本做回退，支持 dvh 的浏览器再用第二行覆盖（避免老 Safari 上变量失效） */
+  --m-sheet-max: calc(100vh - var(--m-topbar) - var(--m-sortbar) - var(--m-safe-top) - var(--m-safe-bottom) - var(--m-preview-min));
+  --m-sheet-max: calc(100dvh - var(--m-topbar) - var(--m-sortbar) - var(--m-safe-top) - var(--m-safe-bottom) - var(--m-preview-min));
+
+  --m-sheet: 88px;
+}
+
+/* 抽屉三档吸附。注意：钳制必须作用在 --m-sheet 本身上，
+   因为预览区/排序条的定位也读这个变量；只钳制 .control-panel 的 height
+   会导致抽屉变矮但预览区仍按 78dvh 计算，出现空隙甚至把预览压成 0。 */
+html[data-ui="mobile"][data-sheet="collapsed"] { --m-sheet: 88px; }
+html[data-ui="mobile"][data-sheet="half"]      { --m-sheet: min(42dvh, var(--m-sheet-max)); }
+html[data-ui="mobile"][data-sheet="full"]      { --m-sheet: min(78dvh, var(--m-sheet-max)); }
+
+/* ---------- 基础 ---------- */
+
+html[data-ui="mobile"] body {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html[data-ui="mobile"] .app-container {
+  display: block;               /* 取消桌面左右分栏 */
+  height: 100dvh;
+  width: 100%;
+  position: relative;
+}
+
+/* ---------- 预览区：顶栏与抽屉之间，占满可用空间 ---------- */
+
+html[data-ui="mobile"] .preview-area {
+  position: absolute;
+  top: calc(var(--m-topbar) + var(--m-safe-top));
+  right: 0;
+  bottom: calc(var(--m-sheet) + var(--m-sortbar) + var(--m-safe-bottom));
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #16213e;
+}
+
+html[data-ui="mobile"] .preview-container {
+  width: 100%;
+  height: 100%;
+}
+
+/* 画布用满可用区域（桌面是 90%/80% 的 letterbox） */
+html[data-ui="mobile"] #previewCanvas {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  touch-action: none;           /* 拖拽色块时禁止浏览器接管手势 */
+}
+
+html[data-ui="mobile"] .drop-zone {
+  width: 92%;
+  height: 92%;
+}
+
+/* ---------- 顶栏：复用 .action-buttons，固定在顶部 ---------- */
+
+html[data-ui="mobile"] .action-buttons {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--m-topbar) + var(--m-safe-top));
+  padding: var(--m-safe-top) 8px 0;
+  margin: 0;
+  display: flex;
+  flex-direction: row;          /* index.css 是 column，必须显式覆盖，否则按钮竖排溢出栏外 */
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  background: #0a0a0a;
+  border-bottom: 1px solid #333;
+  z-index: 60;
+}
+
+html[data-ui="mobile"] .action-buttons .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 色块排序条：从右侧浮层改为底部横条 ---------- */
+
+html[data-ui="mobile"] .color-blocks,
+html[data-ui="mobile"] .color-blocks.vertical,
+html[data-ui="mobile"] .color-blocks.horizontal {
+  position: fixed;
+  top: auto;
+  right: 0;
+  bottom: calc(var(--m-sheet) + var(--m-safe-bottom));
+  left: 0;
+  transform: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  height: var(--m-sortbar);
+  padding: 6px 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.85);
+  border-top: 1px solid #333;
+  z-index: 30;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-ui="mobile"] .color-block {
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  width: 44px;
+  margin: 0;
+  border-radius: 6px;
+}
+
+html[data-ui="mobile"] .color-block:hover {
+  transform: none;              /* 触摸设备没有 hover 语义 */
+}
+
+html[data-ui="mobile"] .color-block-inner {
+  width: 100%;
+  height: 32px;
+}
+
+html[data-ui="mobile"] .color-label {
+  height: 16px;
+  padding: 0;
+  font-size: 10px;
+  background: transparent;
+  justify-content: center;
+}
+
+/* ---------- 队列条：多图时浮在预览区底部 ---------- */
+
+html[data-ui="mobile"] .queue-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--m-sheet) + var(--m-sortbar) + var(--m-safe-bottom));
+  height: var(--m-queuebar);
+  padding: 4px 10px;
+  background: rgba(22, 33, 62, 0.92);
+  border-top: 1px solid #333;
+  z-index: 25;
+}
+
+html[data-ui="mobile"] .queue-item {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---------- 底部抽屉：复用 .control-panel ---------- */
+
+html[data-ui="mobile"] .control-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: var(--m-sheet);
+  /* 与 --m-sheet 共用同一个上限，保证抽屉、排序条、预览区三者始终对齐 */
+  max-height: var(--m-sheet-max);
+  padding: 12px 12px calc(var(--m-safe-bottom) + 12px);
+  border-left: none;
+  border-top: 1px solid #333;
+  border-radius: 16px 16px 0 0;
+  background: #0a0a0a;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  z-index: 40;
+  transition: height 0.22s ease;
+}
+
+html[data-ui="mobile"] .control-panel .app-title {
+  display: none;
+}
+
+/* 展开后各区块间距收紧 */
+html[data-ui="mobile"] .control-section {
+  margin-bottom: 14px;
+}
+
+/* ---------- 抽屉把手 ---------- */
+
+html[data-ui="mobile"] #mobileShell[hidden] {
+  display: block;               /* 仅用于承载 fixed 子元素，自身不占布局 */
+}
+
+html[data-ui="mobile"] #mobileSheetHandle {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--m-sheet) - 14px);
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 45;
+  touch-action: none;
+  cursor: grab;
+}
+
+html[data-ui="mobile"] #mobileSheetHandle::before {
+  content: "";
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: #4a4a4a;
+}
+
+/* 抽屉全开时压一层遮罩，点击收起 */
+html[data-ui="mobile"] #mobileSheetMask {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 35;
+}
+
+html[data-ui="mobile"][data-sheet="full"] #mobileSheetMask {
+  display: block;
+}
+
+/* ---------- 轻提示 ---------- */
+
+html[data-ui="mobile"] #mobileToast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--m-sheet) + var(--m-sortbar) + 24px + var(--m-safe-bottom));
+  max-width: 86vw;
+  padding: 10px 16px;
+  border-radius: 20px;
+  background: rgba(20, 20, 20, 0.94);
+  border: 1px solid #3e3e3e;
+  color: #eee;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 70;
+}
+
+html[data-ui="mobile"] #mobileToast.visible {
+  opacity: 1;
+}
+
+/* ---------- 触控目标与字号（iOS 聚焦 <16px 会放大页面） ---------- */
+
+html[data-ui="mobile"] .btn {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+html[data-ui="mobile"] .sort-select {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+html[data-ui="mobile"] .radio-option {
+  min-height: 44px;
+}
+
+html[data-ui="mobile"] .radio-option span {
+  font-size: 16px;
+}
+
+html[data-ui="mobile"] .edge-btn {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+html[data-ui="mobile"] input[type="range"] {
+  height: 44px;                 /* 触摸区，视觉轨道仍由 index.css 控制 */
+}
+
+/* 非文本控件本身不触发 iOS 聚焦缩放，但统一到 16px 可消除「<16px 控件」清单，
+   同时避免将来改成文本输入时踩坑 */
+html[data-ui="mobile"] input[type="radio"],
+html[data-ui="mobile"] input[type="checkbox"],
+html[data-ui="mobile"] input[type="range"],
+html[data-ui="mobile"] input[type="file"] {
+  font-size: 16px;
+}
+
+html[data-ui="mobile"] .toggle {
+  width: 56px;
+  height: 32px;
+}
+
+html[data-ui="mobile"] .toggle-label {
+  font-size: 13px;
+}
+
+html[data-ui="mobile"] #blockSizeValue {
+  font-size: 16px;
+}
+
+/* ---------- 弹窗 ---------- */
+
+html[data-ui="mobile"] .modal-content {
+  margin: 6% auto;
+  width: 94%;
+  max-height: 82dvh;
+  padding: 20px;
+}

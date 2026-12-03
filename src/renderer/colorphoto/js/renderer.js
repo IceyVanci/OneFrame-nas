@@ -17,7 +17,9 @@ const appState = {
   showColorName: false,
   colorNameLanguage: 'en',
   firstTimeShowColorName: true,  // 首次显示颜色名称标志
-  blockSize: 150,
+  blockSize: 150,                // 桌面：绝对像素
+  blockRatio: 0.15,              // 移动：图片短边占比
+  sizeMode: 'px',                // 'px' | 'ratio'，由 UI 模式在启动时决定
   exifData: null,
   originalFileName: null,
   // 每个模式独立的颜色排序状态
@@ -31,6 +33,10 @@ const appState = {
   currentQueueIndex: -1
 };
 
+// 颜色提取恒取 5 个：母集合必须固定为 5，否则「先切 3 色再导入新图」会让母集合只剩 3 个，
+// 之后切回 5 个颜色时无法恢复（侧边栏与色块都会缺色）。显示数量只在这一层裁剪。
+const EXTRACT_COLOR_COUNT = 5;
+
 // 组件实例
 let colorExtractor;
 let imageProcessor;
@@ -38,17 +44,58 @@ let exifHandler;
 let imagePreview;
 let controlPanel;
 
+// 切图竞态保护：只有最后一次切换的加载结果会被渲染
+let loadToken = 0;
+
 // 初始化应用
 document.addEventListener('DOMContentLoaded', async () => {
   console.log('ColorPhoto initializing...');
   initComponents();
   setupCallbacks();
+  applyUIMode();
   console.log('ColorPhoto initialized');
 });
 
+// 按 UI 模式启用移动端增强；桌面端直接返回，所有行为与改动前一致
+function applyUIMode() {
+  const isMobile = !!(window.ColorPhotoUI && window.ColorPhotoUI.mode === 'mobile');
+  if (!isMobile) return;
+
+  appState.sizeMode = 'ratio';
+  imageProcessor.setSizeMode('ratio');
+  imageProcessor.hitToleranceCss = 22;   // 手指触点远大于色块，命中盒外扩 22px
+  imageProcessor.dragFeedback = true;
+  imageProcessor.useRafDrag = true;
+  imageProcessor.onDragBlocked = () => showToast('边缘模式不支持拖动，请切换到纵向或方格');
+
+  const slider = document.getElementById('blockSizeSlider');
+  if (slider) {
+    slider.min = 8;
+    slider.max = 40;
+    slider.step = 1;
+    slider.value = Math.round(appState.blockRatio * 100);
+  }
+
+  const valueLabel = document.getElementById('blockSizeValue');
+  if (valueLabel) valueLabel.textContent = Math.round(appState.blockRatio * 100) + '%';
+
+  if (controlPanel) controlPanel.blockSizeUnit = '%';
+}
+
+let toastTimer = null;
+
+function showToast(message) {
+  const toast = document.getElementById('mobileToast');
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('visible'), 2400);
+}
+
 // 初始化组件
 function initComponents() {
-  colorExtractor = new ColorExtractor(appState.colorCount);
+  colorExtractor = new ColorExtractor(EXTRACT_COLOR_COUNT);
   imageProcessor = new ImageProcessor();
   imageProcessor.initCanvas(document.getElementById('previewCanvas'));
   exifHandler = new ExifHandler();
@@ -61,49 +108,53 @@ function initComponents() {
   });
 }
 
-// 处理拖拽区域的文件选择（支持单文件或多文件）
+// 图片类型白名单
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
+
+// 统一把 File 列表读成 dataUrl（Promise.all 保证顺序，避免 FileReader 回调乱序）
+function filesToDataUrls(files) {
+  return Promise.all(files.map(file => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => resolve({ name: file.name, dataUrl: event.target.result });
+    reader.onerror = () => reject(new Error('读取失败: ' + file.name));
+    reader.readAsDataURL(file);
+  })));
+}
+
+// 处理拖拽区域的文件选择（单文件 / 多文件统一入队，不再覆盖已有队列）
 async function handleDropZoneFileSelect(fileOrFiles) {
+  const list = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles];
+  const files = list.filter(file => file && IMAGE_MIME_TYPES.includes(file.type));
+  if (files.length === 0) return;
+
   try {
-    // 如果是单个文件，直接使用loadImage
-    if (fileOrFiles instanceof File) {
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const data = event.target.result;
-        await loadImage({
-          name: fileOrFiles.name,
-          data: data
-        });
-      };
-      reader.readAsDataURL(fileOrFiles);
-      return;
-    }
-    
-    // 如果是数组（多个文件），使用队列处理
-    if (Array.isArray(fileOrFiles) && fileOrFiles.length > 0) {
-      // 使用FileReader读取所有文件
-      const loadedFiles = [];
-      let loadedCount = 0;
-      
-      fileOrFiles.forEach((file, index) => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          loadedFiles[index] = {
-            name: file.name,
-            dataUrl: event.target.result
-          };
-          loadedCount++;
-          
-          if (loadedCount === fileOrFiles.length) {
-            addFilesToQueue(loadedFiles);
-          }
-        };
-        reader.readAsDataURL(file);
-      });
-    }
+    addFilesToQueue(await filesToDataUrls(files));
   } catch (error) {
     console.error('Error reading file:', error);
     alert('读取文件失败: ' + error.message);
   }
+}
+
+// 从母集合重新派生画布色块与侧边栏颜色。
+// 「数量」和「排序」两个维度都必须以 appState.allExtractedColors 为唯一数据源，
+// 否则一经过滤或排序就丢失原始信息，导致切回 5 个或切回「按提取顺序」时无法恢复。
+function applyColorSelection() {
+  if (appState.allExtractedColors.length === 0) return;
+
+  const sorted = colorExtractor.sortColors(appState.allExtractedColors, appState.colorSort);
+  const sidebar = sorted.slice(0, 5);            // 侧边栏固定展示 5 个颜色
+  // 3 个时取中间三个（保持原有语义），其余情况取前 N 个
+  const canvas = appState.colorCount === 3 ? sidebar.slice(1, 4) : sidebar.slice(0, appState.colorCount);
+
+  appState.extractedColors = canvas;
+  appState.modeColors[appState.displayMode] = [...canvas];
+  // 方格模式固定渲染前 4 个颜色：传给处理器的颜色数量必须与色块布局一致，
+  // 否则 setColors() 判定为「数量变化」而重新布局，把用户调整过的位置打回默认
+  const processorColors = appState.displayMode === 'grid' ? canvas.slice(0, 4) : canvas;
+  imageProcessor.setColors(processorColors);
+  imagePreview.setColors(sidebar);
+  controlPanel.setColors(sidebar);
+  renderImage();
 }
 
 // 设置回调函数
@@ -150,39 +201,23 @@ function setupCallbacks() {
   });
   
   controlPanel.setCallback('onColorCountChange', (count) => {
+    // 只改变显示数量，不改变提取数量，保证母集合恒为 5 个、数量切换可逆
     appState.colorCount = count;
-    colorExtractor.colorCount = count;
-    if (appState.extractedColors.length >= 5) {
-      let limitedColors;
-      if (count === 3) {
-        // 取当前侧边栏5个颜色的中间3个
-        limitedColors = [appState.extractedColors[1], appState.extractedColors[2], appState.extractedColors[3]];
-      } else {
-        limitedColors = appState.extractedColors.slice(0, count);
-      }
-      appState.extractedColors = limitedColors;
-      imageProcessor.setColors(limitedColors);
-      controlPanel.setColors(limitedColors);
-      renderImage();
-    }
+    applyColorSelection();
   });
   
   controlPanel.setCallback('onBlockSizeChange', (size) => {
-    appState.blockSize = size;
-    imageProcessor.setBlockSize(size);
+    if (appState.sizeMode === 'ratio') {
+      appState.blockRatio = size / 100;   // 移动端滑块单位是百分比
+    } else {
+      appState.blockSize = size;
+    }
     renderImage();
   });
   
   controlPanel.setCallback('onColorSortChange', (sortType) => {
     appState.colorSort = sortType;
-    if (appState.extractedColors.length > 0) {
-      const sortedColors = colorExtractor.sortColors(appState.extractedColors, sortType);
-      appState.extractedColors = sortedColors;
-      imageProcessor.setColors(sortedColors);
-      imagePreview.setColors(sortedColors);
-      controlPanel.setColors(sortedColors);
-      renderImage();
-    }
+    applyColorSelection();
   });
   
   controlPanel.setCallback('onShowLabelChange', (show) => {
@@ -249,42 +284,19 @@ async function handleImport() {
     input.type = 'file';
     input.accept = 'image/jpeg,image/png';
     input.multiple = true;
-    
-    input.onchange = (e) => {
-      const files = Array.from(e.target.files).filter(f => 
-        f.type === 'image/jpeg' || f.type === 'image/jpg' || f.type === 'image/png'
-      );
-      
+
+    input.onchange = async (e) => {
+      const files = Array.from(e.target.files).filter(f => IMAGE_MIME_TYPES.includes(f.type));
       if (files.length === 0) return;
-      
-      // 读取所有文件为 dataUrl
-      const loadedFiles = [];
-      let loadedCount = 0;
-      
-      files.forEach((file, index) => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          loadedFiles[index] = {
-            name: file.name,
-            dataUrl: event.target.result
-          };
-          loadedCount++;
-          
-          if (loadedCount === files.length) {
-            if (loadedFiles.length === 1) {
-              loadImage({
-                name: loadedFiles[0].name,
-                data: loadedFiles[0].dataUrl
-              });
-            } else {
-              addFilesToQueue(loadedFiles);
-            }
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+
+      try {
+        addFilesToQueue(await filesToDataUrls(files));
+      } catch (error) {
+        console.error('Error importing image:', error);
+        alert('导入图片失败: ' + error.message);
+      }
     };
-    
+
     input.click();
   } catch (error) {
     console.error('Error importing image:', error);
@@ -292,72 +304,14 @@ async function handleImport() {
   }
 }
 
-// 加载图片（浏览器模式：使用 exifHandler.extractFromDataUrl 提取 EXIF）
-async function loadImage(result) {
-  const { name, data } = result;
-  
-  try {
-    appState.originalFileName = name;
-    
-    // 浏览器端 EXIF 提取：PNG 不支持标准 EXIF
-    let exifData = null;
-    const isPng = name && name.toLowerCase().endsWith('.png');
-    if (!isPng) {
-      exifData = await exifHandler.extractFromDataUrl(data);
-    }
-    appState.exifData = exifData;
-    if (exifData) {
-      exifHandler.setExifData(exifData);
-    }
-    
-    await imagePreview.loadImage(data);
-    
-    const canvas = imagePreview.getCanvas();
-    const imageData = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-    const colors = colorExtractor.extract(imageData);
-    appState.allExtractedColors = colors;
-    
-    const sortedColors = colorExtractor.sortColors(colors, appState.colorSort);
-    const displayColors = sortedColors.slice(0, appState.colorCount);
-    
-    appState.extractedColors = displayColors;
-    // 导入新图片时重置所有模式的颜色排序状态
-    appState.modeColors = {
-      vertical: [],
-      grid: [],
-      edge: []
-    };
-    
-    // 设置队列状态
-    appState.imageQueue = [{
-      name: name,
-      dataUrl: data,
-      exifData: exifData,
-      colors: colors
-    }];
-    appState.currentQueueIndex = 0;
-    
-    imageProcessor.setImage(imagePreview.getImage());
-    imageProcessor.setColors(displayColors);
-    imagePreview.setColors(displayColors);
-    controlPanel.setColors(displayColors);
-    controlPanel.setExportEnabled(true);
-    renderImage();
-    
-    document.getElementById('dropZone').style.display = 'none';
-    imagePreview.show();
-    document.getElementById('queuePanel').style.display = 'none';
-    
-  } catch (error) {
-    console.error('Error loading image:', error);
-    alert('加载图片失败: ' + error.message);
-  }
-}
-
 // 渲染图片
 function renderImage() {
   imageProcessor.setEdgePosition(appState.edgePosition);
-  imageProcessor.setBlockSize(appState.blockSize);
+  if (appState.sizeMode === 'ratio') {
+    imageProcessor.setBlockRatio(appState.blockRatio);
+  } else {
+    imageProcessor.setBlockSize(appState.blockSize);
+  }
   imageProcessor.setShowLabel(appState.showLabel);
   imageProcessor.setShowColorName(appState.showColorName);
   imageProcessor.setColorNameLanguage(appState.colorNameLanguage);
@@ -464,58 +418,35 @@ const exifCache = new Map();
 const dataUrlCache = new Map();
 
 // 添加文件到队列（支持 File 对象或已有 dataUrl 的对象）
+// 语义：追加而不是覆盖；入队完成后总是切换到本次导入的第一张。
 function addFilesToQueue(files) {
-  let loadedCount = 0;
   const totalFiles = files.length;
-  
+  if (totalFiles === 0) return;
+
+  const startIndex = appState.imageQueue.length;
+  let loadedCount = 0;
+
+  const onItemReady = (name, dataUrl) => {
+    appState.imageQueue.push({ name: name, dataUrl: dataUrl, exifData: null, colors: [] });
+    loadedCount++;
+    if (loadedCount !== totalFiles) return;
+
+    document.getElementById('queuePanel').style.display =
+      appState.imageQueue.length > 1 ? 'flex' : 'none';
+    updateQueuePanel();
+    loadQueueImageFromQueue(startIndex);
+  };
+
   files.forEach(file => {
-    // 如果已有 dataUrl（从文件对话框导入），直接使用
+    // 已有 dataUrl（来自文件对话框 / 拖拽读取），直接入队
     if (file.dataUrl) {
-      const queueItem = {
-        name: file.name,
-        dataUrl: file.dataUrl,
-        exifData: null,
-        colors: []
-      };
-      appState.imageQueue.push(queueItem);
-      loadedCount++;
-      
-      if (appState.currentQueueIndex === -1) {
-        appState.currentQueueIndex = appState.imageQueue.length - 1;
-        loadQueueImageFromQueue(appState.currentQueueIndex);
-      }
-      
-      if (loadedCount === totalFiles) {
-        document.getElementById('queuePanel').style.display = 
-          appState.imageQueue.length > 1 ? 'flex' : 'none';
-        updateQueuePanel();
-      }
+      onItemReady(file.name, file.dataUrl);
       return;
     }
-    
-    // 如果是 File 对象（拖入），使用 FileReader
+
+    // File 对象：自行读取
     const reader = new FileReader();
-    reader.onload = (e) => {
-      const queueItem = {
-        name: file.name,
-        dataUrl: e.target.result,
-        exifData: null,
-        colors: []
-      };
-      appState.imageQueue.push(queueItem);
-      loadedCount++;
-      
-      if (appState.currentQueueIndex === -1) {
-        appState.currentQueueIndex = appState.imageQueue.length - 1;
-        loadQueueImageFromQueue(appState.currentQueueIndex);
-      }
-      
-      if (loadedCount === totalFiles) {
-        document.getElementById('queuePanel').style.display = 
-          appState.imageQueue.length > 1 ? 'flex' : 'none';
-        updateQueuePanel();
-      }
-    };
+    reader.onload = (e) => onItemReady(file.name, e.target.result);
     reader.readAsDataURL(file);
   });
 }
@@ -523,6 +454,7 @@ function addFilesToQueue(files) {
 // 从队列加载图片（浏览器模式：使用 exifHandler.extractFromDataUrl）
 async function loadQueueImageFromQueue(index) {
   if (index < 0 || index >= appState.imageQueue.length) return;
+  const token = ++loadToken;
   
   const item = appState.imageQueue[index];
   appState.currentQueueIndex = index;
@@ -544,6 +476,7 @@ async function loadQueueImageFromQueue(index) {
     appState.originalFileName = item.name;
     
     await imagePreview.loadImage(item.dataUrl);
+    if (token !== loadToken) return;   // 已被更新的一次切换取代，放弃本次渲染
     const canvas = imagePreview.getCanvas();
     const imageData = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
     const colors = colorExtractor.extract(imageData);
@@ -551,15 +484,10 @@ async function loadQueueImageFromQueue(index) {
     item.colors = colors;
     appState.allExtractedColors = colors;
     
-    const sortedColors = colorExtractor.sortColors(colors, appState.colorSort);
-    const displayColors = sortedColors.slice(0, appState.colorCount);
-    
-    appState.extractedColors = displayColors;
     appState.modeColors = { vertical: [], grid: [], edge: [] };
     imageProcessor.setImage(imagePreview.getImage());
-    imageProcessor.setColors(displayColors);
-    imagePreview.setColors(displayColors);
-    controlPanel.setColors(displayColors);
+    // 与「数量 / 排序」切换共用同一套派生逻辑，避免导入路径与切换路径显示不一致
+    applyColorSelection();
     controlPanel.setExportEnabled(true);
     
     document.getElementById('dropZone').style.display = 'none';
@@ -707,10 +635,11 @@ function preloadAdjacentImages(currentIndex) {
     for (let i = currentIndex - preloadRange; i <= currentIndex + preloadRange; i++) {
         if (i >= 0 && i < appState.imageQueue.length && i !== currentIndex) {
             const item = appState.imageQueue[i];
-            if (!item.preloaded) {
+            if (!item.preloadedImage) {
                 const img = new Image();
                 img.src = item.dataUrl;
-                item.preloaded = true;
+                // 必须持有引用，否则 Image 对象会被 GC 回收，预加载等于没做
+                item.preloadedImage = img;
             }
         }
     }

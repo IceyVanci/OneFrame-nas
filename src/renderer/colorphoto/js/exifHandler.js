@@ -47,6 +47,12 @@ class ExifHandler {
         // piexif.js 中略缩图存储在 exifObj.thumbnail
         exifObj.thumbnail = null;
 
+        // 画布像素已由浏览器按 EXIF 方向摆正，必须把 Orientation 归零；
+        // 否则支持 EXIF 的查看器会再旋转一次（竖拍照片导出后变横躺）
+        if (exifObj['0th'] && typeof piexif.ImageIFD !== 'undefined') {
+          exifObj['0th'][piexif.ImageIFD.Orientation] = 1;
+        }
+
         const exifBytes = piexif.dump(exifObj);
         const newDataUrl = piexif.insert(exifBytes, dataUrl);
         return newDataUrl;

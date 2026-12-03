@@ -9,6 +9,7 @@ class ControlPanel {
     this.edgeButtons = document.querySelectorAll('.edge-btn');
     this.blockSizeSlider = document.getElementById('blockSizeSlider');
     this.blockSizeValue = document.getElementById('blockSizeValue');
+    this.blockSizeUnit = 'px';   // 移动端由 applyUIMode() 改成 '%'
     this.colorSortSelect = document.getElementById('colorSortSelect');
     this.showLabelToggle = document.getElementById('showLabelToggle');
     this.showColorNameToggle = document.getElementById('showColorNameToggle');
@@ -72,7 +73,7 @@ class ControlPanel {
     if (this.blockSizeSlider) {
       this.blockSizeSlider.addEventListener('input', (e) => {
         this.state.blockSize = parseInt(e.target.value);
-        this.blockSizeValue.textContent = this.state.blockSize + 'px';
+        this.blockSizeValue.textContent = this.state.blockSize + (this.blockSizeUnit || 'px');
         this.callbacks.onBlockSizeChange(this.state.blockSize);
       });
     }
