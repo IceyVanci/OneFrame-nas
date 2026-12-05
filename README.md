@@ -124,7 +124,7 @@ docker compose up --build -d
 ```bash
 # 下载镜像文件（在 Release 页面下载 .tar 文件）
 # 导入镜像
-docker load -i oneframe-web-v1.21-nas.tar
+docker load -i oneframe-web-v1.2.6-nas.tar
 
 # 运行容器
 docker run -d -p 8888:80 --name oneframe-web --restart unless-stopped oneframe-nas-oneframe:latest
