@@ -4,8 +4,15 @@
 
 本项目基于原始项目 [OneFrame](https://github.com/IceyVanci/OneFrame) 开发，现已作为**正式开发版本**持续演进：采用纯前端 Web 应用形态（零构建），可通过 Docker 容器化部署在 NAS 上，也支持 Cloudflare Pages 等静态托管，局域网内设备可通过浏览器访问。
 
-![Version](https://img.shields.io/badge/version-1.2.6--nas-blue.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
+本项目已经过渡至以线上部署为主要使用方式，欢迎访问 [iceyvanci.space](https://iceyvanci.space/) 进行使用；Releases 中的 Docker 镜像可能落后于实际版本。
+
+如果你正在使用 **fnOS**，请访问 [AsukaIIV/OneFrame-nas](https://github.com/AsukaIIV/OneFrame-nas) 获取对应的移植版本文件与 `.fpk` 文件，从而使用原生应用的方式在 fnOS 上使用。
+
+欢迎通过 [Issues](https://github.com/IceyVanci/OneFrame-nas/issues) 或其他方式投稿您的图片，作为本项目的预览样片展示；投稿图片将以 **CC BY-NC-SA 4.0** 协议收录于本项目，并随项目进行在线分发。
+
+![Version](https://img.shields.io/badge/version-1.2.7--nas-blue.svg)
+![Code License](https://img.shields.io/badge/code-MIT-green.svg)
+![Assets License](https://img.shields.io/badge/assets-CC%20BY--NC--SA%204.0-lightgrey.svg)
 ![Docker](https://img.shields.io/badge/Docker-nginx:alpine-2496ED.svg)
 
 ---
@@ -13,11 +20,13 @@
 ## ✨ 功能特性
 
 ### 📷 智能 EXIF 读取
+
 - 自动识别相机厂商并显示对应 Logo
 - 提取并展示拍摄参数（光圈、快门、ISO、焦距）
 - 自动读取拍摄时间和设备型号
 
 ### 🎨 边框样式
+
 支持 20 种边框样式：
 
 <details>
@@ -47,6 +56,7 @@
 </details>
 
 ### 📝 边框信息编辑
+
 - Logo 显示开关
 - 拍摄参数显示开关
 - 拍摄时间显示开关
@@ -55,10 +65,12 @@
 - 文字颜色选择（Type H/I/J）
 
 ### 🔒 EXIF 保留
+
 - 导出时自动保留原图 EXIF 信息
 - 支持 JPG 高质量输出
 
 ### 📁 广泛的相机支持
+
 支持以下相机厂商的 Logo 和信息识别：
 Apple、Canon、DJI、Fujifilm、Google、GoPro、Hasselblad、Leica、Lumix、Nikon、Nokia、Olympus、Oneplus、Pentax、Ricoh、Sigma、Sony、Vivo、Xiaomi 等
 
@@ -78,19 +90,15 @@ Apple、Canon、DJI、Fujifilm、Google、GoPro、Hasselblad、Leica、Lumix、N
 | **文件选择** | Electron 对话框 | `<input type="file">` | 浏览器原生 File API |
 | **文件保存** | Electron 对话框 | `<a download>` | 浏览器原生下载 |
 
-### 移植关键改动
-
-1. **移除 Electron 依赖**：删除 `window.electronAPI` 分支，统一使用浏览器原生 API
-2. **本地化 CDN 资源**：Font Awesome 和 opentype.js 从 CDN 下载到本地 `assets/` 目录
-3. **修复样式类名管理**：统一所有预览模块的 `updateFrameWrapper()` 和 `reset()` 类名清理逻辑
-4. **修复 EXIF 时间解析**：匹配已格式化的日期格式
-5. **Docker 镜像优化**：排除 exifreader 源码等不必要的文件
-
 ---
 
 ## 🚀 部署
 
+<details>
+<summary>展开查看部署方式（Cloudflare Pages / Docker Compose / 预编译镜像）</summary>
+
 ### 环境要求
+
 - **Cloudflare Pages 方式**：仅需 GitHub 账号（浏览器操作，免费）
 - **Docker 方式**：Docker + Docker Compose
 
@@ -99,6 +107,7 @@ Apple、Canon、DJI、Fujifilm、Google、GoPro、Hasselblad、Leica、Lumix、N
 1. Fork 本仓库到你的 GitHub 账号
 2. 登录 [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**
 3. 选择 Fork 的仓库，配置构建设置：
+
    - **Build command**：留空
    - **Build output directory**：`src/renderer`
 4. 点击 **Save and Deploy**
@@ -134,39 +143,28 @@ docker run -d -p 8888:80 --name oneframe-web --restart unless-stopped oneframe-n
 
 在局域网内任何设备的浏览器中访问：
 
-```
+```text
 http://<NAS的IP地址>:8888
 ```
 
-### 常用管理命令
-
-```bash
-# 查看容器状态
-docker compose ps
-
-# 查看日志
-docker compose logs -f
-
-# 停止服务
-docker compose down
-
-# 重新构建并启动（代码更新后）
-docker compose up --build -d
-```
+</details>
 
 ---
 
 ## 📖 使用说明
 
 ### 1. 选择边框样式
-打开浏览器访问应用后，点击首页的样式卡片。
-所有 20 种样式（Type A-T）同时显示在首页图片墙中
+
+打开浏览器访问应用后，点击首页的样式卡片；20 种样式（Type A–T）会同时显示在首页图片墙中。
 
 ### 2. 选择图片
+
 选择样式后，系统会弹出文件选择器，选择要处理的图片。
 
 ### 3. 调整设置
+
 在右侧编辑面板中，您可以：
+
 - 调整边框颜色和高度
 - 选择是否显示相机 Logo
 - 编辑或自动填充拍摄参数
@@ -175,6 +173,7 @@ docker compose up --build -d
 - 选择文字颜色（Type H）
 
 ### 4. 导出图片
+
 点击"保存"或"导出"按钮，图片将自动下载到本地。
 
 ---
@@ -182,20 +181,25 @@ docker compose up --build -d
 ## ⚙️ 配置说明
 
 ### 端口配置
+
 默认端口为 `8888`，可在 `docker-compose.yml` 中修改：
+
 ```yaml
 ports:
   - "8888:80"  # 修改左侧数字即可
 ```
 
 ### 边框高度
+
 边框高度默认设置为图片短边的 12%，可在 5%-30% 范围内调整。
 
 ### Logo 智能适配
+
 - 浅色边框背景：使用原始 Logo
 - 深色边框背景：深色 Logo 自动转换为白色
 
 ### 支持的 EXIF 字段
+
 - Make: 相机厂商
 - Model: 相机型号
 - DateTimeOriginal: 拍摄时间
@@ -206,45 +210,29 @@ ports:
 
 ---
 
-## 🔧 开发指南
-
-### 本地开发测试
-无需 Node.js 或构建工具，直接使用 HTTP 服务器：
-
-```bash
-# 使用 npx serve（需要 Node.js）
-npx serve src/renderer
-
-# 或使用 Python
-python -m http.server 3000 -d src/renderer
-
-# 或使用 Docker
-docker compose up --build
-```
-
-### 添加新的相机厂商 Logo
-
-1. 准备 Logo 文件（SVG 格式）
-2. 将文件放入 `src/renderer/logos/` 目录
-3. 文件命名规范：`{厂商名}.svg`（如 `Sony.svg`）
-4. 在 `src/renderer/js/logo-utils.js` 的 `logoList` 数组中添加厂商名称
-
-### 添加新的边框样式
-
-1. 在 `src/renderer/index.html` 中添加新的样式卡片
-2. 在 `src/renderer/css/` 中添加对应的 CSS 样式文件
-3. 在 `src/renderer/js/styles/` 中添加预览和导出模块
-4. 在 `src/renderer/js/styles/index.js` 中注册新样式
-
----
-
 ## 📄 许可证
 
-本项目基于 MIT 许可证开源。
+本项目采用**分层许可**：
+
+| 内容 | 许可 | 说明 |
+|------|------|------|
+| 源代码（`src/**`，不含图片） | [MIT](./LICENSE) | 可自由使用、修改、商用、再分发，保留版权与许可声明即可 |
+| 预览样片（`src/renderer/Sample/`、`Sample_backup/`、`Samplearchive/`） | [CC BY-NC-SA 4.0](./LICENSE-ASSETS.md) | **自项目创建起即适用**；署名 · 非商业性 · 相同方式共享，详见[素材许可说明](./LICENSE-ASSETS.md) |
+| 第三方组件 | 各自许可 | 见 [THIRD-PARTY-NOTICES.md](./src/renderer/THIRD-PARTY-NOTICES.md) |
+| 相机/胶片品牌标识（`logos/`） | 商标 | 仅指示性使用 |
+
+**预览样片作者**：[IceyVanci](https://www.instagram.com/koswopond/) · [Mir](https://www.instagram.com/katyusha_3a15/) · 花花
+
+> 上述作者已授权 IceyVanci 作为这些图片在本项目中使用时的权利代表。
+>
+> 预览样片自项目创建起即采用 **CC BY-NC-SA 4.0** 授权；早期 README 中笼统的「MIT 许可证」表述属于错误覆盖，仅指向源代码，不构成对预览样片的 MIT 授权。
 
 ---
 
 ## 📚 相关文档
+
+<details>
+<summary>展开查看文档索引（9 个链接）</summary>
 
 - [docs/README.md](./docs/README.md) - **项目完整说明**（架构 / 20 样式 / 统一预览缩放机制 / 开发指南）
 - [CHANGELOG.md](./CHANGELOG.md) - 全版本更新日志
@@ -255,6 +243,8 @@ docker compose up --build
 - [docs/archive/migration-guide.md](./docs/archive/migration-guide.md) - Electron → Docker 移植指南
 - [docs/AI_PROJECT_GUIDE.md](./docs/AI_PROJECT_GUIDE.md) - AI 项目认知指南（v1.21 现状）
 - [docs/function_analysis.md](./docs/function_analysis.md) - 函数分析文档（v1.21 重构版）
+
+</details>
 
 ---
 

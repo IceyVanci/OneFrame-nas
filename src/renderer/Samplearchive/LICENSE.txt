@@ -1,0 +1,31 @@
+OneFrame NAS Edition — 预览样片许可 / Sample Images License
+==================================================================
+
+适用范围：src/renderer/Samplearchive/（早期归档样片，不随镜像分发）
+
+本目录中的所有图片不在项目源代码的 MIT 许可范围内，而是以
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+（CC BY-NC-SA 4.0）授权。
+
+署名（Attribution）
+------------------
+作者：IceyVanci  https://www.instagram.com/koswopond/
+      Mir       https://www.instagram.com/katyusha_3a15/
+      花花
+
+项目：OneFrame NAS Edition
+来源：https://github.com/IceyVanci/OneFrame-nas
+协议：CC BY-NC-SA 4.0 — https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+上述作者已授权 IceyVanci 作为这些图片在本项目中使用时的权利代表。
+
+要点
+----
+· 允许：非商业性地复制、转载、裁剪、调色与二次创作；须保留署名并注明协议
+· 禁止：商业目的使用；移除署名或许可声明
+· 要求：二次创作的作品须同样以 CC BY-NC-SA 4.0 发布
+· 本目录图片的缩放、裁切与加边框渲染版本同样适用本协议
+
+授权范围：本目录图片自项目创建起即适用本协议（早期 README 的「MIT 许可证」表述系错误覆盖，不适用于图片）
+完整法律文本：https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+仓库内说明：LICENSE-ASSETS.md

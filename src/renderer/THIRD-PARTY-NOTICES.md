@@ -8,9 +8,9 @@ OneFrame NAS Edition 在源码仓库、Docker 镜像与 Release 产物中分发�
 
 ## 一、适用范围
 
-- **本项目源代码**基于 MIT 许可证发布，详见仓库 README 的「许可证」一节。
-- 本文件覆盖**第三方软件与字体**的许可信息。
-- 示例图片、相机/胶片品牌标识等素材不在本文件范围内，其授权另行声明。
+- **本项目源代码**基于 MIT 许可证发布，详见根目录 [LICENSE](https://github.com/IceyVanci/OneFrame-nas/blob/main/LICENSE)。
+- **预览样片**（`Sample/`、`Sample_backup/`、`Samplearchive/`）自项目创建起即采用 CC BY-NC-SA 4.0，详见 `Sample/LICENSE.txt` 与根目录 [LICENSE-ASSETS.md](https://github.com/IceyVanci/OneFrame-nas/blob/main/LICENSE-ASSETS.md)。
+- 本文件覆盖**第三方软件与字体**的许可信息；相机/胶片品牌标识按第四节商标声明处理。
 
 ## 二、组件清单
 
