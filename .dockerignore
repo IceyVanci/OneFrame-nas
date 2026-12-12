@@ -11,3 +11,5 @@ docker/.dockerignore
 src/renderer/assets/package
 src/renderer/Sample_backup
 src/renderer/Samplearchive
+# 随镜像分发的第三方许可声明
+!src/renderer/THIRD-PARTY-NOTICES.md
